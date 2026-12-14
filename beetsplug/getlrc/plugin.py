@@ -397,7 +397,10 @@ class GetLrcPlugin(BeetsPlugin):
             duration = int(item.length) if item.length else None
 
             if not item.title or not duration:
-                self._log.warning(self._fmt('Skip (missing metadata)', item, _C.YELLOW))
+                if quiet:
+                    self._log.debug(self._fmt('Skip (missing metadata)', item))
+                else:
+                    self._log.warning(self._fmt('Skip (missing metadata)', item, _C.YELLOW))
                 self._update_cache(item, 'missing')
                 if stats:
                     stats.add('missing_meta')
@@ -411,7 +414,7 @@ class GetLrcPlugin(BeetsPlugin):
             url = 'https://lrclib.net/api/get?' + urllib.parse.urlencode(params)
 
             if pretend:
-                self._print('Would fetch', item, _C.CYAN, progress=progress, progress_count=progress_count)
+                self._print('Would fetch', item, _C.CYAN, progress=progress, progress_count=progress_count, quiet=quiet)
                 return True
 
             timeout = self.config['timeout'].get(int)
@@ -427,7 +430,7 @@ class GetLrcPlugin(BeetsPlugin):
                 response.raise_for_status()
                 data = response.json()
             except requests.Timeout:
-                self._print('Timeout', item, _C.YELLOW, progress=progress, progress_count=progress_count)
+                self._print('Timeout', item, _C.YELLOW, progress=progress, progress_count=progress_count, quiet=quiet)
                 self._update_cache(item, 'timeout')
                 if stats:
                     stats.add('errors')
@@ -437,30 +440,30 @@ class GetLrcPlugin(BeetsPlugin):
                 code = response_status or getattr(e.response, 'status_code', None) or '?'
                 
                 if code == 404:
-                    self._print('Not found', item, _C.RED, progress=progress, progress_count=progress_count)
+                    self._print('Not found', item, _C.RED, progress=progress, progress_count=progress_count, quiet=quiet)
                     self._update_cache(item, 'not_found')
                     if stats:
                         stats.add('not_found')
                 else:
-                    self._print(f'HTTP {code}', item, _C.RED, progress=progress, progress_count=progress_count)
+                    self._print(f'HTTP {code}', item, _C.RED, progress=progress, progress_count=progress_count, quiet=quiet)
                     self._update_cache(item, 'error')
                     if stats:
                         stats.add('errors')
                 return False
             except requests.ConnectionError:
-                self._print('Connection error', item, _C.RED, progress=progress, progress_count=progress_count)
+                self._print('Connection error', item, _C.RED, progress=progress, progress_count=progress_count, quiet=quiet)
                 self._update_cache(item, 'error')
                 if stats:
                     stats.add('errors')
                 return False
             except requests.RequestException as e:
-                self._print(f'Request error: {e}', item, _C.RED, progress=progress, progress_count=progress_count)
+                self._print(f'Request error: {e}', item, _C.RED, progress=progress, progress_count=progress_count, quiet=quiet)
                 self._update_cache(item, 'error')
                 if stats:
                     stats.add('errors')
                 return False
             except ValueError:
-                self._print('Bad response', item, _C.RED, progress=progress, progress_count=progress_count)
+                self._print('Bad response', item, _C.RED, progress=progress, progress_count=progress_count, quiet=quiet)
                 self._update_cache(item, 'error')
                 if stats:
                     stats.add('errors')
@@ -488,7 +491,7 @@ class GetLrcPlugin(BeetsPlugin):
                     with open(syspath(lrc_path), 'w', encoding='utf-8') as f:
                         f.write(synced)
                     status = "got" if not matched_via_search else "found"
-                    self._print(status.capitalize(), item, _C.GREEN, progress=progress, progress_count=progress_count)
+                    self._print(status.capitalize(), item, _C.GREEN, progress=progress, progress_count=progress_count, quiet=quiet)
                     self._update_cache(item, status)
                     if stats:
                         stats.add(status)
@@ -505,7 +508,7 @@ class GetLrcPlugin(BeetsPlugin):
                 try:
                     with open(syspath(plain_path), 'w', encoding='utf-8') as f:
                         f.write(plain)
-                    self._print('Created (plain lyrics)', item, _C.GREEN, progress=progress, progress_count=progress_count)
+                    self._print('Created (plain lyrics)', item, _C.GREEN, progress=progress, progress_count=progress_count, quiet=quiet)
                     self._update_cache(item, 'plain')
                     if stats:
                         stats.add('plain')
@@ -521,14 +524,14 @@ class GetLrcPlugin(BeetsPlugin):
             if self.config['fallback_to_plain'].get(bool) and plain and not item.lyrics:
                 item.lyrics = plain
                 item.store()
-                self._print('Stored plain lyrics', item, _C.GREEN, progress=progress, progress_count=progress_count)
+                self._print('Stored plain lyrics', item, _C.GREEN, progress=progress, progress_count=progress_count, quiet=quiet)
                 self._update_cache(item, 'plain')
                 if stats:
                     stats.add('plain')
                 return True
 
             # 4. Nothing available
-            self._print('No synced lyrics', item, _C.RED, progress=progress, progress_count=progress_count)
+            self._print('No synced lyrics', item, _C.RED, progress=progress, progress_count=progress_count, quiet=quiet)
             self._update_cache(item, 'no_synced')
             if stats:
                 stats.add('no_synced')
@@ -723,7 +726,7 @@ class GetLrcPlugin(BeetsPlugin):
             return
 
         progress_enabled = self.config['progress'].get(bool) and not quiet
-        progress = Progress(len(items), self._use_color, progress_enabled) if self.config['progress'].get(bool) else None
+        progress = Progress(len(items), self._use_color, progress_enabled) if progress_enabled else None
 
         # Threaded execution
         if workers > 1:

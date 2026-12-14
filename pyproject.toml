@@ -13,6 +13,9 @@ dependencies = [
     "beets>=2.0.0",
     "requests",
 ]
+authors = [
+    { name = "Jaedon D. Swanson" },
+]
 keywords = [
   "beets",
   "music",
