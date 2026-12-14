@@ -1,7 +1,8 @@
 Metadata-Version: 2.4
 Name: beets-getlrc
-Version: 0.1.16
+Version: 0.1.17
 Summary: Fetch synced .lrc lyrics from lrclib.net for beets
+Author: Jaedon D. Swanson
 License: MIT
 Project-URL: Homepage, https://github.com/jaedonswanson/beets-getlrc
 Keywords: beets,music,lyrics,lrc,music-library,tagging,audio
