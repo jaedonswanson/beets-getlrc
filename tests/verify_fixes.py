@@ -158,7 +158,7 @@ def test_stats_error_tracking():
     
     # Simulate various outcomes
     outcomes = [
-        ('created', 5),
+        ('got', 5),
         ('not_found', 3),
         ('errors', 2),
         ('skipped', 4),

@@ -8,6 +8,7 @@ import requests
 import urllib.parse
 import os
 import logging
+import random
 import time
 import sys
 import threading
@@ -138,6 +139,9 @@ class GetLrcPlugin(BeetsPlugin):
             'workers': 4,
             'progress': True,
             'quiet_import': False,
+            'user_agent': '',
+            'app_id': '',
+            'api_key': '',
             'output_dir': '',
             'sidecar_extensions': ['.lrc', '.txt'],
         })
@@ -246,18 +250,52 @@ class GetLrcPlugin(BeetsPlugin):
         cmd.func = self.command
         return [cmd]
 
+    def _build_headers(self):
+        """lrclib client identification headers (https://lrclib.net/docs#implementation-requirements)."""
+        ua = str(self.config['user_agent']).strip()
+        if not ua:
+            try:
+                from importlib.metadata import version
+                ver = version('beets-getlrc')
+            except Exception:
+                ver = ''
+            ua = f'beets-getlrc {ver}'.strip() + ' (https://github.com/jaedonswanson/beets-getlrc)'
+        headers = {'User-Agent': ua}
+        app_id = str(self.config['app_id']).strip()
+        if app_id:
+            headers['Lrclib-App-Id'] = app_id
+        api_key = str(self.config['api_key']).strip()
+        if api_key:
+            headers['Lrclib-Api-Key'] = api_key
+        return headers
+
+    def _retry_after(self, response):
+        """Retry-After seconds plus up to 30% jitter, per lrclib rate-limit docs."""
+        try:
+            wait = float(response.headers.get('Retry-After', 1))
+        except (TypeError, ValueError):
+            wait = 1.0
+        return wait + random.uniform(0, 0.3 * wait)
+
     def _request_with_retry(self, url, timeout, retries):
         if retries < 1:
             retries = 1
         for attempt in range(1, retries + 1):
             try:
-                return requests.get(url, timeout=timeout)
+                response = requests.get(url, timeout=timeout, headers=self._build_headers())
             except (requests.Timeout, requests.ConnectionError, requests.RequestException) as e:
                 if attempt == retries:
                     raise
                 wait = 2 ** attempt
                 self._log.debug(f'Attempt {attempt} failed ({e}), retrying in {wait}s...')
                 time.sleep(wait)
+                continue
+            if response.status_code in (429, 503) and attempt < retries:
+                wait = self._retry_after(response)
+                self._log.debug(f'HTTP {response.status_code}, retrying in {wait:.1f}s...')
+                time.sleep(wait)
+                continue
+            return response
 
     def _pick_best_synced(self, records, artist, title, album, duration):
         """Strict match: exact artist, title, and album, then closest duration.

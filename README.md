@@ -73,7 +73,10 @@ adjust the options as desired:
 | `auto` | `yes` | Fetch lyrics automatically when importing new music (runs after all import prompts complete) |
 | `overwrite` | `no` | Replace `.lrc` files that already exist |
 | `timeout` | `30` | Seconds to wait before giving up on a single request |
-| `retries` | `3` | How many times to retry on timeout or network errors |
+| `retries` | `3` | How many times to retry on timeout, network errors, and 429/503 rate limits (honors `Retry-After`) |
+| `user_agent` | (empty) | Custom `User-Agent` for lrclib client identification; defaults to `beets-getlrc <version> (<repo URL>)` |
+| `app_id` | (empty) | Registered client-side app ID, sent as `Lrclib-App-Id` for higher rate limits |
+| `api_key` | (empty) | Registered server-side API key, sent as `Lrclib-Api-Key`. Keep it secret |
 | `delay` | `0.2` | Delay in seconds between requests (to be respectful to lrclib.net) |
 | `cache_results` | `yes` | Cache results in the beets database to avoid re-checking tracks |
 | `recheck_days` | `30` | Days before retrying cached "not found" results |
